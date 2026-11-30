@@ -1,0 +1,15 @@
+import argparse,json,os,re
+from pathlib import Path
+def main():
+ p=argparse.ArgumentParser();p.add_argument('--boot-id',required=True);a=p.parse_args()
+ if os.geteuid()!=0 or os.uname().nodename.split('.')[0]!='agent1' or Path('/proc/sys/kernel/random/boot_id').read_text().strip()!=a.boot_id:raise RuntimeError('identity differs')
+ base=Path('/home/jwk/root/shared-lower-87440b')
+ paths=[base/'server/server.log',base/'server/h/logs/ublk-daemon.log',base/'launch-evidence-r3/root.log',base/'launch-evidence-r3/sdk.log']
+ for p in paths:
+  if not p.is_file():print(json.dumps({'path':str(p),'present':False}));continue
+  with p.open('rb') as f:f.seek(max(0,p.stat().st_size-80000));raw=f.read(80000).decode('utf8','replace')
+  lines=[s[:1500] for s in raw.splitlines() if not re.search(r'(?i)token|password|authorization|api.key|e2b_|private.key',s)]
+  print(json.dumps({'path':str(p),'tail':lines[-85:]}))
+ for p in [Path('/run/aenv-shared-87440b-r3/state/root.json')]:
+  doc=json.loads(p.read_bytes());print(json.dumps({'path':str(p),'state':doc}))
+if __name__=='__main__':main()
